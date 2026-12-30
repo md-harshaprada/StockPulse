@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+<rect x="0" y="0" width="1200" height="760" rx="0" fill="#f5f7f3"/>
+<rect x="0" y="0" width="218" height="760" rx="0" fill="#142c23"/>
+<text x="22" y="54" font-family="Inter, sans-serif" font-size="24" fill="#fff" font-weight="700">◉ StockPulse</text>
+<rect x="16" y="89" width="186" height="40" rx="8" fill="#236646"/>
+<text x="30" y="115" font-family="Inter, sans-serif" font-size="16" fill="#fff" font-weight="400">Overview</text>
+<text x="30" y="161" font-family="Inter, sans-serif" font-size="16" fill="#fff" font-weight="400">Products</text>
+<text x="30" y="207" font-family="Inter, sans-serif" font-size="16" fill="#fff" font-weight="400">Batches</text>
+<text x="30" y="253" font-family="Inter, sans-serif" font-size="16" fill="#fff" font-weight="400">Expiry alerts</text>
+<text x="30" y="299" font-family="Inter, sans-serif" font-size="16" fill="#fff" font-weight="400">Movements</text>
+<text x="30" y="345" font-family="Inter, sans-serif" font-size="16" fill="#fff" font-weight="400">Waste analytics</text>
+<text x="30" y="391" font-family="Inter, sans-serif" font-size="16" fill="#fff" font-weight="400">Sign-in preview</text>
+<text x="254" y="52" font-family="Inter, sans-serif" font-size="13" fill="#52675b" font-weight="600">MAPLE CORNER GROCERY</text>
+<text x="254" y="94" font-family="Inter, sans-serif" font-size="36" fill="#1b3027" font-weight="700">Overview</text>
+<rect x="991" y="56" width="172" height="42" rx="8" fill="#236646"/>
+<text x="1008" y="83" font-family="Inter, sans-serif" font-size="16" fill="#fff" font-weight="600">Receive delivery</text>
+<rect x="254" y="126" width="215" height="96" rx="14" fill="#fff"/>
+<text x="270" y="156" font-family="Inter, sans-serif" font-size="15" fill="#52675b" font-weight="400">Total products</text>
+<text x="270" y="195" font-family="Inter, sans-serif" font-size="30" fill="#1b3027" font-weight="700">3</text>
+<rect x="485" y="126" width="215" height="96" rx="14" fill="#fff"/>
+<text x="501" y="156" font-family="Inter, sans-serif" font-size="15" fill="#52675b" font-weight="400">Low-stock products</text>
+<text x="501" y="195" font-family="Inter, sans-serif" font-size="30" fill="#1b3027" font-weight="700">1</text>
+<rect x="716" y="126" width="215" height="96" rx="14" fill="#fff"/>
+<text x="732" y="156" font-family="Inter, sans-serif" font-size="15" fill="#52675b" font-weight="400">Expiring in 7 days</text>
+<text x="732" y="195" font-family="Inter, sans-serif" font-size="30" fill="#1b3027" font-weight="700">2</text>
+<rect x="947" y="126" width="215" height="96" rx="14" fill="#fff"/>
+<text x="963" y="156" font-family="Inter, sans-serif" font-size="15" fill="#52675b" font-weight="400">7-day waste risk</text>
+<text x="963" y="195" font-family="Inter, sans-serif" font-size="30" fill="#1b3027" font-weight="700">₹1,280</text>
+<rect x="254" y="246" width="908" height="148" rx="14" fill="#fff"/>
+<text x="274" y="285" font-family="Inter, sans-serif" font-size="24" fill="#1b3027" font-weight="700">Sell First</text>
+<rect x="274" y="302" width="87" height="28" rx="14" fill="#ffedc6"/>
+<text x="286" y="322" font-family="Inter, sans-serif" font-size="14" fill="#664712" font-weight="400">In 3 days</text>
+<text x="373" y="322" font-family="Inter, sans-serif" font-size="16" fill="#1b3027" font-weight="400">Plain yogurt · YG-201 · 8 units</text>
+<rect x="274" y="343" width="132" height="34" rx="8" fill="#236646"/>
+<text x="285" y="366" font-family="Inter, sans-serif" font-size="15" fill="#fff" font-weight="600">Record a sale</text>
+<rect x="254" y="418" width="908" height="280" rx="14" fill="#fff"/>
+<text x="274" y="459" font-family="Inter, sans-serif" font-size="24" fill="#1b3027" font-weight="700">Upcoming expirations</text>
+<text x="274" y="500" font-family="Inter, sans-serif" font-size="14" fill="#52675b" font-weight="600">Batch</text>
+<text x="442" y="500" font-family="Inter, sans-serif" font-size="14" fill="#52675b" font-weight="600">Product</text>
+<text x="690" y="500" font-family="Inter, sans-serif" font-size="14" fill="#52675b" font-weight="600">Expiry</text>
+<text x="850" y="500" font-family="Inter, sans-serif" font-size="14" fill="#52675b" font-weight="600">Units</text>
+<text x="990" y="500" font-family="Inter, sans-serif" font-size="14" fill="#52675b" font-weight="600">Cost value</text>
+<rect x="274" y="519" width="868" height="1" rx="0" fill="#e3ebe4"/>
+<text x="274" y="544" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">YG-201</text>
+<text x="442" y="544" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">Plain yogurt</text>
+<text x="690" y="544" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">In 3 days</text>
+<text x="850" y="544" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">8</text>
+<text x="990" y="544" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">₹280</text>
+<rect x="274" y="559" width="868" height="1" rx="0" fill="#e3ebe4"/>
+<text x="274" y="584" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">ML-101</text>
+<text x="442" y="584" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">Whole milk</text>
+<text x="690" y="584" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">In 5 days</text>
+<text x="850" y="584" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">50</text>
+<text x="990" y="584" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">₹1,000</text>
+<rect x="274" y="599" width="868" height="1" rx="0" fill="#e3ebe4"/>
+<text x="274" y="624" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">ML-102</text>
+<text x="442" y="624" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">Whole milk</text>
+<text x="690" y="624" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">In 12 days</text>
+<text x="850" y="624" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">30</text>
+<text x="990" y="624" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">₹600</text>
+<rect x="274" y="639" width="868" height="1" rx="0" fill="#e3ebe4"/>
+<text x="274" y="664" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">BR-301</text>
+<text x="442" y="664" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">Sourdough loaf</text>
+<text x="690" y="664" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">In 19 days</text>
+<text x="850" y="664" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">16</text>
+<text x="990" y="664" font-family="Inter, sans-serif" font-size="15" fill="#1b3027" font-weight="400">₹960</text>
+</svg>

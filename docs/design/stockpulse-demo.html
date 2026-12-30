@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StockPulse · Design prototype</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7f3;color:#1b3027;font:16px system-ui,sans-serif}aside{position:fixed;inset:0 auto 0 0;width:218px;background:#142c23;color:white;padding:28px 18px}aside strong{font-size:24px}nav{display:grid;gap:8px;margin-top:34px}button,input,select{font:inherit;border:1px solid #aebdb4;border-radius:8px;padding:10px 14px;background:white;color:inherit}button{cursor:pointer}nav button{background:transparent;text-align:left;border-color:transparent}button[aria-current],button.primary{background:#236646;color:white}main{margin-left:218px;padding:36px;max-width:1450px}header,.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:36px;margin:0}h2{margin-top:0}small,p{color:#52675b}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin:24px 0}article,section{background:white;border:1px solid #dce5dd;border-radius:14px;padding:22px;margin-bottom:16px}article b{display:block;font-size:30px;margin-top:8px}.table{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:13px;border-bottom:1px solid #e3ebe4;white-space:nowrap}th{font-size:13px;color:#52675b}form{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}label{display:grid;gap:4px}#status{min-height:24px;margin-top:12px}.pill{background:#ffedc6;border-radius:20px;padding:5px 9px;color:#664712}@media(max-width:720px){aside{position:static;width:auto}nav{display:flex;flex-wrap:wrap;margin-top:12px}main{margin:0;padding:18px}}
+</style>
+<aside><strong>◉ StockPulse</strong><nav aria-label="Inventory"><button>Overview</button><button>Products</button><button>Batches</button><button>Expiry alerts</button><button>Movements</button><button>Waste analytics</button><button>Sign-in preview</button></nav></aside>
+<main><header><div><small>MAPLE CORNER GROCERY · DESIGN PROTOTYPE</small><h1 id="title">Overview</h1></div><button class="primary" id="receive">Receive delivery</button></header><div id="status" role="status"></div><div id="screen"></div></main>
+<script>
+const products=[{name:'Whole milk',category:'Dairy',min:15,cost:20},{name:'Plain yogurt',category:'Dairy',min:12,cost:35},{name:'Sourdough loaf',category:'Bakery',min:8,cost:60}];
+const batches=[{id:'ML-101',p:0,days:5,qty:50},{id:'ML-102',p:0,days:12,qty:30},{id:'YG-201',p:1,days:3,qty:8},{id:'BR-301',p:2,days:19,qty:16},{id:'BR-300',p:2,days:-1,qty:3}];
+const moves=[];
+const screen=document.querySelector('#screen'),status=document.querySelector('#status');
+let page='Overview',windowDays=7,role='Owner';
+const money=value=>'₹'+value.toLocaleString('en-IN');
+const safe=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const table=(headers,rows)=>'<div class="table"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const sorted=()=>[...batches].sort((a,b)=>a.days-b.days);
+const eligible=()=>sorted().filter(b=>b.qty>0&&b.days>=0);
+const atRisk=()=>eligible().filter(b=>b.days<=windowDays);
+const worth=list=>list.reduce((total,b)=>total+b.qty*products[b.p].cost,0);
+const stock=p=>eligible().filter(b=>b.p===p).reduce((total,b)=>total+b.qty,0);
+const batchTable=list=>table(['Batch','Product','Expiry','Units','Cost value'],list.map(b=>[safe(b.id),safe(products[b.p].name),b.days<0?'Expired':'In '+b.days+' days',b.qty,money(b.qty*products[b.p].cost)]));
+const cards=entries=>'<div class="cards">'+entries.map(([label,value])=>'<article>'+label+'<b>'+value+'</b></article>').join('')+'</div>';
+function open(next){page=next;status.textContent='';render()}
+function render(){
+ document.querySelector('#title').textContent=page;
+ document.querySelectorAll('nav button').forEach(b=>b.textContent===page?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ const productOptions=products.map((p,i)=>'<option value="'+i+'">'+safe(p.name)+'</option>').join('');
+ const batchOptions=sorted().map(b=>'<option value="'+safe(b.id)+'">'+safe(b.id)+' · '+safe(products[b.p].name)+' · '+b.qty+' units</option>').join('');
+ if(page==='Overview'){
+ const next=eligible()[0];
+ screen.innerHTML=cards([['Total products',products.length],['Low-stock products',products.filter((p,i)=>stock(i)<=p.min).length],['Batches expiring in 7 days',eligible().filter(b=>b.days<=7).length],['7-day waste risk',money(worth(eligible().filter(b=>b.days<=7)))]])+
+ '<section><h2>Sell First</h2>'+(next?'<p><span class="pill">In '+next.days+' days</span> '+safe(products[next.p].name)+' · '+safe(next.id)+' · '+next.qty+' units</p><button class="primary" id="sell">Record a sale</button>':'<p>No eligible stock.</p>')+'</section><section><h2>Upcoming expirations</h2>'+batchTable(eligible().slice(0,4))+'</section>';
+ document.querySelector('#sell')?.addEventListener('click',()=>{open('Movements');document.querySelector('#movement [name=batch]').value=next.id});
+ }
+ if(page==='Products'){
+ screen.innerHTML='<section><h2>Product catalog</h2><label>Search by product or category<input id="search" type="search"></label><div id="catalog"></div></section><section><h2 id="editor-title">Add product</h2><form id="product"><label>Name<input name="name" required></label><label>Category<input name="category" required></label><label>Low-stock threshold<input name="min" type="number" min="0" required></label><label>Unit cost (₹)<input name="cost" type="number" min="0" step=".01" required></label><button class="primary">Save product</button></form></section>';
+ let edit=null;
+ function catalog(){
+ const search=document.querySelector('#search').value.toLowerCase();
+ document.querySelector('#catalog').innerHTML=table(['Product','Category','Sellable units','Unit cost',''],products.flatMap((p,i)=>(p.name+' '+p.category).toLowerCase().includes(search)?[[safe(p.name),safe(p.category),stock(i),money(p.cost),'<button data-edit="'+i+'">Edit</button>']]:[]));
+ document.querySelectorAll('[data-edit]').forEach(button=>button.onclick=()=>{edit=Number(button.dataset.edit);const form=document.querySelector('#product');Object.entries(products[edit]).forEach(([key,value])=>form.elements.namedItem(key).value=value);document.querySelector('#editor-title').textContent='Edit product';form.elements.namedItem('name').focus()});
+ }
+ catalog(); document.querySelector('#search').oninput=catalog;
+ document.querySelector('#product').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);const product={name:d.get('name'),category:d.get('category'),min:Number(d.get('min')),cost:Number(d.get('cost'))};if(edit===null)products.push(product);else products[edit]=product;render();status.textContent='Product saved.'};
+ }
+ if(page==='Batches'){
+ screen.innerHTML='<section><h2>Receive delivery</h2><form id="delivery"><label>Product<select name="product">'+productOptions+'</select></label><label>Batch code<input name="code" required></label><label>Expiry date<input name="expiry" type="date" required></label><label>Units<input name="qty" type="number" min="1" required></label><button class="primary">Receive batch</button></form></section><section><h2>Batch inventory</h2>'+batchTable(sorted())+'</section>';
+ document.querySelector('#delivery').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target),id=d.get('code').trim();if(!id||batches.some(b=>b.id===id)){status.textContent='Enter a unique batch code.';return}const now=new Date(),today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()),days=(Date.parse(d.get('expiry'))-today)/86400000,qty=Number(d.get('qty'));if(days<0){status.textContent='Choose today or a future expiry date.';return}batches.push({id,p:Number(d.get('product')),days,qty});moves.unshift({batch:id,qty,kind:'Restock',canceled:false});render();status.textContent='Delivery received.'};
+ }
+ if(page==='Expiry alerts'){
+ screen.innerHTML='<section><div class="toolbar"><h2>Expiring within '+windowDays+' days</h2><label>Expiry window<select id="window">'+[7,14,30].map(n=>'<option '+(n===windowDays?'selected':'')+' value="'+n+'">'+n+' days</option>').join('')+'</select></label></div>'+batchTable(atRisk())+'</section>';
+ document.querySelector('#window').onchange=e=>{windowDays=Number(e.target.value);render()};
+ }
+ if(page==='Movements'){
+ screen.innerHTML='<section><h2>Record stock movement</h2><form id="movement"><label>Batch<select name="batch">'+batchOptions+'</select></label><label>Movement<select name="kind"><option>Sale</option><option>Restock</option><option>Customer return</option><option>Damage</option><option>Expiry write-off</option></select></label><label>Units<input name="qty" type="number" min="1" required></label><button class="primary">Record movement</button></form></section><section><h2>Movement history</h2>'+table(['Batch','Movement','Units','Status',''],moves.map((m,i)=>[safe(m.batch),m.kind,m.qty,m.canceled?'Canceled':'Recorded',m.kind==='Sale'&&!m.canceled?'<button data-cancel="'+i+'">Cancel sale</button>':'']))+'</section>';
+ document.querySelector('#movement').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target),b=batches.find(item=>item.id===d.get('batch')),kind=d.get('kind'),qty=Number(d.get('qty')),out=['Sale','Damage','Expiry write-off'].includes(kind);if(out&&qty>b.qty){status.textContent='Only '+b.qty+' units are available in this batch.';return}if((kind==='Sale'&&b.days<0)||(kind==='Expiry write-off'&&b.days>=0)){status.textContent='This movement is unavailable for the batch expiry date.';return}b.qty+=out?-qty:qty;moves.unshift({batch:b.id,qty,kind,canceled:false,cost:products[b.p].cost});render();status.textContent='Movement recorded.'};
+ document.querySelectorAll('[data-cancel]').forEach(button=>button.onclick=()=>{const move=moves[Number(button.dataset.cancel)];if(move.canceled)return;batches.find(b=>b.id===move.batch).qty+=move.qty;move.canceled=true;render();status.textContent='Sale canceled and stock restored.'});
+ }
+ if(page==='Waste analytics'){
+ const expired=sorted().filter(b=>b.days<0&&b.qty>0),loss=moves.filter(m=>['Damage','Expiry write-off'].includes(m.kind)).reduce((total,m)=>total+m.qty*m.cost,0);
+ screen.innerHTML=cards([['7-day stock at risk',money(worth(eligible().filter(b=>b.days<=7)))],['Expired stock on hand',money(worth(expired))],['Recorded waste cost',money(loss)]])+'<section><h2>Expired batches on hand</h2>'+batchTable(expired)+'</section>';
+ }
+ if(page==='Sign-in preview'){
+ screen.innerHTML='<section><h2>Preview account access</h2><p>Choose a demo role to preview account selection. The prototype uses sample data and does not authenticate.</p><form id="signin"><label>Role<select name="role"><option>Owner</option><option>Staff</option></select></label><button class="primary">Enter demo</button></form><p>Current demo role: '+role+'</p></section>';
+ document.querySelector('#signin').onsubmit=e=>{e.preventDefault();role=new FormData(e.target).get('role');open('Overview');status.textContent='Viewing as '+role+'.'};
+ }
+}
+document.querySelectorAll('nav button').forEach(button=>button.onclick=()=>open(button.textContent));
+document.querySelector('#receive').onclick=()=>open('Batches');
+render();
+</script>
+</html>

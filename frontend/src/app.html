@@ -1,0 +1,166 @@
+@if (account(); as user) {
+  <aside>
+    <strong>◉ StockPulse</strong>
+    <nav aria-label="Inventory">
+      @for (entry of visiblePages(); track entry) {
+        <button [attr.aria-current]="page() === entry ? 'page' : null" [disabled]="busy()" (click)="navigate(entry)">{{ entry }}</button>
+      }
+      <button [disabled]="busy()" (click)="signOut()">Sign out · {{ user.username }}</button>
+    </nav>
+  </aside>
+  <main>
+    <header>
+      <h1>{{ page() }}</h1>
+      <button class="primary" [disabled]="busy()" (click)="navigate('Batches')">Receive delivery</button>
+    </header>
+    <div role="status" [class.error]="failed()">{{ message() }}</div>
+
+    @switch (page()) {
+      @case ('Overview') {
+        @if (dashboard(); as data) {
+          <div class="cards">
+            <article>Total products<b>{{ data.totalProducts }}</b></article>
+            <article>Low-stock products<b>{{ data.lowStock }}</b></article>
+            <article>Batches expiring in 7 days<b>{{ data.expiring.length }}</b></article>
+            <article>7-day waste risk<b>{{ data.atRisk | currency:'INR' }}</b></article>
+          </div>
+          <section>
+            <h2>Sell First</h2>
+            @if (data.sellFirst.id; as id) {
+              <p><span class="pill">{{ data.sellFirst.expiry }}</span>
+                {{ data.sellFirst.product }} · {{ data.sellFirst.code }} · {{ data.sellFirst.quantity }} units</p>
+              <button class="primary" [disabled]="busy()" (click)="sell(id)">Record a sale</button>
+            } @else { <p>No sellable batches. Receive a delivery to get started.</p> }
+          </section>
+          <section><h2>Upcoming expirations</h2>
+            <ng-container [ngTemplateOutlet]="batchTable" [ngTemplateOutletContext]="{ $implicit: data.expiring }"></ng-container>
+          </section>
+        }
+      }
+      @case ('Products') {
+        <section>
+          <h2>Product catalog</h2>
+          <form (ngSubmit)="navigate('Products')">
+            <label>Search by product or category<input type="search" name="search" [(ngModel)]="search"></label>
+            <button [disabled]="busy()">Search</button>
+          </form>
+          <div class="table"><table>
+            <thead><tr><th>Product</th><th>Category</th><th>Sellable units</th><th>Unit cost</th><th></th></tr></thead>
+            <tbody>
+              @for (p of products(); track p.id) {
+                <tr><td>{{ p.name }}</td><td>{{ p.category }}</td><td>{{ p.stock }}</td><td>{{ p.unit_cost | currency:'INR' }}</td>
+                  <td>@if (user.role === 'ROLE_OWNER') { <button [disabled]="busy()" (click)="edit(p)">Edit</button> }</td></tr>
+              } @empty { <tr><td colspan="5">No matching products.</td></tr> }
+            </tbody>
+          </table></div>
+        </section>
+        @if (user.role === 'ROLE_OWNER') {
+          <section><h2>{{ item.id ? 'Edit product' : 'Add product' }}</h2>
+            <form #productForm="ngForm" (ngSubmit)="saveProduct()">
+              <label>Name<input name="name" required maxlength="120" [(ngModel)]="item.name"></label>
+              <label>Category<input name="category" required maxlength="80" [(ngModel)]="item.category"></label>
+              <label>Low-stock threshold<input name="threshold" type="number" min="0" required [(ngModel)]="item.lowStockThreshold"></label>
+              <label>Unit cost (₹)<input name="cost" type="number" min="0" step=".01" required [(ngModel)]="item.unitCost"></label>
+              <button class="primary" [disabled]="busy() || productForm.invalid">Save product</button>
+              @if (item.id) { <button type="button" [disabled]="busy()" (click)="clearProduct()">Cancel edit</button> }
+            </form>
+          </section>
+        }
+      }
+      @case ('Batches') {
+        <section><h2>Receive delivery</h2>
+          @if (products().length) {
+            <form #batchForm="ngForm" (ngSubmit)="receive()">
+              <label>Product<select name="product" [(ngModel)]="delivery.productId">
+                <option [ngValue]="0">Choose product</option>
+                @for (p of products(); track p.id) { <option [ngValue]="p.id">{{ p.name }}</option> }
+              </select></label>
+              <label>Batch code<input name="code" required maxlength="80" [(ngModel)]="delivery.code"></label>
+              <label>Expiry date<input name="expiry" type="date" required [min]="today" [(ngModel)]="delivery.expiry"></label>
+              <label>Units<input name="quantity" type="number" min="1" required [(ngModel)]="delivery.quantity"></label>
+              <button class="primary" [disabled]="busy() || batchForm.invalid || !delivery.productId">Receive batch</button>
+            </form>
+          } @else { <p>Add a product before receiving a delivery.</p> }
+        </section>
+        <section><h2>Batch inventory</h2>
+          <ng-container [ngTemplateOutlet]="batchTable" [ngTemplateOutletContext]="{ $implicit: batches() }"></ng-container>
+        </section>
+      }
+      @case ('Expiry alerts') {
+        <section>
+          <div class="toolbar"><h2>Upcoming expirations</h2>
+            <label>Expiry window<select [ngModel]="expiryWindow" [disabled]="busy()" (ngModelChange)="expiryWindow = $event; navigate('Expiry alerts')">
+              @for (days of [7, 14, 30]; track days) { <option [ngValue]="days">{{ days }} days</option> }
+            </select></label>
+          </div>
+          <ng-container [ngTemplateOutlet]="batchTable" [ngTemplateOutletContext]="{ $implicit: batches() }"></ng-container>
+        </section>
+      }
+      @case ('Movements') {
+        <section><h2>Record stock movement</h2>
+          @if (batches().length) {
+            <form #movementForm="ngForm" (ngSubmit)="record()">
+              <label>Batch<select name="batch" [(ngModel)]="movement.batchId">
+                <option [ngValue]="0">Choose batch</option>
+                @for (b of batches(); track b.id) { <option [ngValue]="b.id">{{ b.product }} · {{ b.code }} · {{ b.quantity }} units</option> }
+              </select></label>
+              <label>Movement<select name="kind" [(ngModel)]="movement.kind">
+                @for (kind of units; track kind[0]) { <option [value]="kind[0]">{{ kind[1] }}</option> }
+              </select></label>
+              <label>Units<input name="quantity" type="number" min="1" required [(ngModel)]="movement.quantity"></label>
+              <button class="primary" [disabled]="busy() || movementForm.invalid || !movement.batchId">Record movement</button>
+            </form>
+          } @else { <p>Receive a delivery before recording a movement.</p> }
+        </section>
+        <section><h2>Movement history</h2>
+          <div class="table"><table>
+            <thead><tr><th>Batch</th><th>Movement</th><th>Units</th><th>Recorded by</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              @for (m of movements(); track m.id) {
+                <tr><td>{{ m.code }}</td><td>{{ m.kind.replaceAll('_', ' ') }}</td><td>{{ m.quantity }}</td><td>{{ m.created_by }}</td>
+                  <td>{{ m.canceled ? 'Canceled' : 'Recorded' }}</td><td>
+                    @if (m.kind === 'SALE' && !m.canceled) { <button [disabled]="busy()" (click)="cancel(m.id)">Cancel sale</button> }
+                  </td></tr>
+              } @empty { <tr><td colspan="6">No movements recorded.</td></tr> }
+            </tbody>
+          </table></div>
+        </section>
+      }
+      @case ('Waste analytics') {
+        @if (waste(); as report) {
+          <div class="cards">
+            <article>7-day stock at risk<b>{{ report.at_risk | currency:'INR' }}</b></article>
+            <article>Expired stock on hand<b>{{ report.expired_on_hand | currency:'INR' }}</b></article>
+            <article>Recorded waste cost<b>{{ report.recorded_loss | currency:'INR' }}</b></article>
+          </div>
+        }
+        <section><h2>Expired batches on hand</h2>
+          <ng-container [ngTemplateOutlet]="batchTable" [ngTemplateOutletContext]="{ $implicit: batches() }"></ng-container>
+        </section>
+      }
+    }
+  </main>
+} @else {
+  <div class="login"><section>
+    <h1>StockPulse</h1>
+    <h2>Sign in</h2>
+    <form #loginForm="ngForm" (ngSubmit)="signIn()">
+      <label>Username<input name="username" autocomplete="username" required [(ngModel)]="username"></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required [(ngModel)]="password"></label>
+      <button class="primary" [disabled]="busy() || loginForm.invalid">Sign in</button>
+    </form>
+    <div role="status" [class.error]="failed()">{{ message() }}</div>
+  </section></div>
+}
+
+<ng-template #batchTable let-rows>
+  <div class="table"><table>
+    <thead><tr><th>Batch</th><th>Product</th><th>Expiry</th><th>Units</th><th>Cost value</th></tr></thead>
+    <tbody>
+      @for (b of rows; track b.id) {
+        <tr><td>{{ b.code }}</td><td>{{ b.product }}</td><td>{{ b.expiry }}</td>
+          <td>{{ b.quantity }}</td><td>{{ b.quantity * b.unit_cost | currency:'INR' }}</td></tr>
+      } @empty { <tr><td colspan="5">No batches to show.</td></tr> }
+    </tbody>
+  </table></div>
+</ng-template>
