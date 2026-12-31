@@ -18,12 +18,20 @@ Expiry rules use UTC dates. A batch remains sellable through its expiry date. Wi
 
 ## REST API
 
-Send HTTP Basic credentials for all `/api` requests. Use HTTPS for hosted requests. Mutations require `X-StockPulse-Client: StockPulse`; the app serves the API and UI on one origin and does not enable cross-origin requests. JSON dates use `YYYY-MM-DD`.
+The browser exchanges HTTP Basic credentials for an HTTP-only session cookie at sign-in. API clients can also use HTTP Basic. Staff with a pending password change can access sign-in, identity, password change, and sign-out only. A password update invalidates older sessions through a version check. Owner signup uses a setup code. Staff accounts are provisioned by authenticated owners. Account creation persists credentials and profile details in one transaction. Passwords are stored as BCrypt hashes. Use HTTPS for hosted requests. Mutations require `X-StockPulse-Client: StockPulse`; the app serves the API and UI on one origin and does not enable cross-origin requests. JSON dates use `YYYY-MM-DD`.
 
 | Method | Path | Purpose or request body |
 | --- | --- | --- |
 | GET | `/health` | Public application health endpoint |
-| GET | `/api/me` | Account and role |
+| POST | `/api/accounts/OWNER` | Create an owner with a signup `code` and an `account` object containing `username`, `password`, `fullName`, `phone`, and `designation`. |
+| POST | `/api/accounts/staff` | Owner only. Create staff with `username`, `password`, `fullName`, `phone`, and `designation`. |
+| GET | `/api/accounts/profile` | Read the authenticated account’s personal details. |
+| PUT | `/api/accounts/profile` | Owner only. Save the authenticated owner’s `fullName`, `phone`, and `designation`. |
+| GET | `/api/accounts/staff` | Owner-only read access to the staff directory. |
+| POST | `/api/session` | Begin a browser session using HTTP Basic credentials. |
+| POST | `/api/session/logout` | End the current browser session. |
+| PUT | `/api/accounts/password` | Accepts `currentPassword` and `newPassword` for a database account. |
+| GET | `/api/me` | Account, role, and password-change status. |
 | GET | `/api/dashboard` | Catalog count, low-stock count, expiry and waste risk |
 | GET | `/api/products?search=milk` | Search by name or category |
 | POST | `/api/products` | Owner only. Accepts `name`, `category`, `lowStockThreshold`, and `unitCost`. |

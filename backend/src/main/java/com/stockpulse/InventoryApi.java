@@ -21,14 +21,19 @@ public class InventoryApi {
     public record Change(@Positive long batchId, @NotNull Inventory.Kind kind, @Positive int quantity) {}
 
     private final Inventory inventory;
+    private final Accounts accounts;
 
-    InventoryApi(Inventory inventory) {
+    InventoryApi(Inventory inventory, Accounts accounts) {
         this.inventory = inventory;
+        this.accounts = accounts;
     }
 
     @GetMapping("/me")
-    Map<String, String> me(Authentication auth) {
-        return Map.of("username", auth.getName(), "role", auth.getAuthorities().iterator().next().getAuthority());
+    Map<String, Object> me(Authentication auth) {
+        var state = accounts.credentialState(auth.getName());
+        return Map.of("username", auth.getName(), "role", auth.getAuthorities().iterator().next().getAuthority(),
+                "canChangePassword", state.isPresent(),
+                "passwordChangeRequired", state.map(Accounts.CredentialState::passwordChangeRequired).orElse(false));
     }
 
     @GetMapping("/products")

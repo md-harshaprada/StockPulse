@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -23,12 +24,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 @SpringBootTest(properties = {
         "STOCKPULSE_OWNER_PASSWORD=owner-test-fixture",
-        "STOCKPULSE_STAFF_PASSWORD=staff-test-fixture"
+        "STOCKPULSE_STAFF_PASSWORD=staff-test-fixture",
+        "STOCKPULSE_OWNER_SIGNUP_CODE=test-only-owner-signup-code-000001"
 })
 @AutoConfigureMockMvc
 class InventoryPostgresTest {
@@ -74,6 +77,113 @@ class InventoryPostgresTest {
         http.perform(post("/api/products").header("Authorization", owner)
                 .header("X-StockPulse-Client", "StockPulse").contentType("application/json").content(product))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.id").isNumber());
+    }
+
+    @Test
+    void ownersCreateStaffWithRequiredDetailsAndStaffCannotChangeTheirProfile() throws Exception {
+        String password = "signup-test-password";
+        String owner = basic("owner", "owner-test-fixture");
+        String staff = basic("staff", "staff-test-fixture");
+        String details = """
+                {"username":"worker","password":"signup-test-password","fullName":"Example Staff",
+                 "phone":"+1 555 0100","designation":"Stock associate"}
+                """;
+        http.perform(accountPost("/api/accounts/STAFF", details)).andExpect(status().isUnauthorized());
+        http.perform(accountPost("/api/accounts/staff", details)).andExpect(status().isUnauthorized());
+        http.perform(accountPost("/api/accounts/staff", details).header("Authorization", staff))
+                .andExpect(status().isForbidden());
+        http.perform(accountPost("/api/accounts/staff", details.replace("Stock associate", ""))
+                .header("Authorization", owner)).andExpect(status().isBadRequest());
+        http.perform(accountPost("/api/accounts/staff", details).header("Authorization", owner))
+                .andExpect(status().isCreated());
+        http.perform(accountPost("/api/accounts/staff", details.replace("worker", "Worker"))
+                .header("Authorization", owner)).andExpect(status().isConflict());
+        String worker = basic("worker", password);
+        http.perform(get("/api/me").header("Authorization", worker))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("ROLE_STAFF"))
+                .andExpect(jsonPath("$.passwordChangeRequired").value(true));
+        http.perform(get("/api/dashboard").header("Authorization", worker)).andExpect(status().isForbidden());
+        var firstSession = http.perform(post("/api/session").header("Authorization", worker)
+                .header("X-StockPulse-Client", "StockPulse")).andExpect(status().isNoContent()).andReturn();
+        var session = (MockHttpSession) firstSession.getRequest().getSession(false);
+        assertThat(session).isNotNull();
+        http.perform(get("/api/me").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.passwordChangeRequired").value(true));
+        http.perform(put("/api/accounts/password").session(session)
+                .header("X-StockPulse-Client", "StockPulse").contentType("application/json")
+                .content("""
+                        {"currentPassword":"wrong-test-password","newPassword":"new-staff-test-password"}
+                        """)).andExpect(status().isBadRequest());
+        http.perform(put("/api/accounts/password").session(session)
+                .header("X-StockPulse-Client", "StockPulse").contentType("application/json")
+                .content("""
+                        {"currentPassword":"signup-test-password","newPassword":"new-staff-test-password"}
+                        """)).andExpect(status().isNoContent());
+        assertThat(session.isInvalid()).isTrue();
+        http.perform(get("/api/me").header("Authorization", worker)).andExpect(status().isUnauthorized());
+        worker = basic("worker", "new-staff-test-password");
+        String revision = """
+                {"fullName":"Revised Name","phone":"+1 555 0101","designation":"Store manager"}
+                """;
+        http.perform(put("/api/accounts/profile").header("Authorization", worker)
+                .header("X-StockPulse-Client", "StockPulse").contentType("application/json").content(revision))
+                .andExpect(status().isForbidden());
+        http.perform(get("/api/accounts/profile").header("Authorization", worker))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("Example Staff"))
+                .andExpect(jsonPath("$.designation").value("Stock associate"))
+                .andExpect(jsonPath("$.phone").value("+1 555 0100"))
+                .andExpect(jsonPath("$.address").doesNotExist());
+        http.perform(get("/api/accounts/staff").header("Authorization", worker)).andExpect(status().isForbidden());
+        http.perform(get("/api/accounts/staff").header("Authorization", owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.username == 'worker')].profile.phone",
+                        org.hamcrest.Matchers.contains("+1 555 0100")));
+        assertThat(sql.sql("SELECT password_hash FROM account WHERE username='worker'")
+                .query(String.class).single()).startsWith("$2a$").isNotEqualTo(password);
+    }
+
+    @Test
+    void ownerSignupRequiresCodeAndDetailsAndOwnerCanUpdateTheirOwnProfile() throws Exception {
+        String signup = """
+                {"code":"%s","account":{"username":"supervisor","password":"signup-test-password",
+                  "fullName":"Example Owner","phone":"+1 555 0102","designation":"Store owner"}}
+                """;
+        http.perform(accountPost("/api/accounts/OWNER", signup.formatted("wrong-code")))
+                .andExpect(status().isForbidden());
+        http.perform(accountPost("/api/accounts/OWNER", signup.formatted("test-only-owner-signup-code-000001")))
+                .andExpect(status().isCreated());
+        String owner = basic("supervisor", "signup-test-password");
+        http.perform(get("/api/accounts/profile").header("Authorization", owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("Example Owner"));
+        http.perform(put("/api/accounts/profile").header("Authorization", owner)
+                .header("X-StockPulse-Client", "StockPulse").contentType("application/json")
+                .content("""
+                        {"fullName":"Updated Owner","phone":"+1 555 0103","designation":"Proprietor"}
+                        """)).andExpect(status().isNoContent());
+        http.perform(get("/api/accounts/profile").header("Authorization", owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("Updated Owner"));
+    }
+
+    @Test
+    void sessionSurvivesRequestsUntilLogout() throws Exception {
+        var result = http.perform(post("/api/session")
+                .header("Authorization", basic("owner", "owner-test-fixture"))
+                .header("X-StockPulse-Client", "StockPulse")).andExpect(status().isNoContent()).andReturn();
+        var session = (MockHttpSession) result.getRequest().getSession(false);
+        assertThat(session).isNotNull();
+        http.perform(get("/api/me").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("owner"));
+        http.perform(get("/api/dashboard").session(session)).andExpect(status().isOk());
+        http.perform(post("/api/session/logout").session(session)
+                .header("X-StockPulse-Client", "StockPulse")).andExpect(status().isNoContent());
+        assertThat(session.isInvalid()).isTrue();
+        http.perform(get("/api/me")).andExpect(status().isUnauthorized());
+    }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder accountPost(
+            String path, String json) {
+        return post(path).header("X-StockPulse-Client", "StockPulse")
+                .contentType("application/json").content(json);
     }
 
     private static String basic(String username, String password) {

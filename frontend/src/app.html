@@ -1,19 +1,50 @@
-@if (account(); as user) {
+@if (restoringSession()) {
+  <div class="session-screen" role="status">Opening StockPulse…</div>
+} @else if (account()?.passwordChangeRequired) {
+  <main class="session-screen">
+    <section class="auth-card">
+      <h1>Set your own password</h1>
+      <p>Use the initial password your owner gave you, then choose a new one to continue.</p>
+      <ng-container [ngTemplateOutlet]="passwordForm"></ng-container>
+      <div role="status" [class.error]="failed()">{{ message() }}</div>
+      <button type="button" class="text-button" [disabled]="busy()" (click)="signOut()">Sign out</button>
+    </section>
+  </main>
+} @else if (account(); as user) {
   <aside>
-    <strong>◉ StockPulse</strong>
+    <strong class="wordmark"><span aria-hidden="true">◉</span> StockPulse</strong>
     <nav aria-label="Inventory">
       @for (entry of visiblePages(); track entry) {
         <button [attr.aria-current]="page() === entry ? 'page' : null" [disabled]="busy()" (click)="navigate(entry)">{{ entry }}</button>
       }
-      <button [disabled]="busy()" (click)="signOut()">Sign out · {{ user.username }}</button>
     </nav>
   </aside>
-  <main>
-    <header>
+  <main class="workspace">
+    <header class="workspace-header">
       <h1>{{ page() }}</h1>
-      <button class="primary" [disabled]="busy()" (click)="navigate('Batches')">Receive delivery</button>
+      <div class="workspace-actions">
+        <button class="primary" [disabled]="busy()" (click)="navigate('Batches')">Receive delivery</button>
+        <details class="workspace-account" #accountMenu
+          (focusout)="closeAccountMenuOnBlur($event, accountMenu)"
+          (keydown.escape)="accountMenu.open = false; accountSummary.focus()">
+          <summary class="profile-link" #accountSummary
+            [attr.aria-label]="'Account options for ' + (profile().fullName || user.username)">
+            <span class="profile-avatar" aria-hidden="true">{{ (profile().fullName || user.username).slice(0, 1).toUpperCase() }}</span>
+            <strong>{{ profile().fullName || user.username }}</strong>
+            <span class="account-chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div class="account-dropdown">
+            <button type="button" [disabled]="busy()"
+              (click)="accountMenu.open = false; accountSummary.focus(); navigate('Profile')">Profile</button>
+            <button type="button" [disabled]="busy()"
+              (click)="accountMenu.open = false; signOut()">
+              Sign out <span aria-hidden="true">↪</span>
+            </button>
+          </div>
+        </details>
+      </div>
     </header>
-    <div role="status" [class.error]="failed()">{{ message() }}</div>
+    <div class="workspace-status" role="status" [class.error]="failed()">{{ message() || (busy() ? 'Loading…' : '') }}</div>
 
     @switch (page()) {
       @case ('Overview') {
@@ -22,9 +53,9 @@
             <article>Total products<b>{{ data.totalProducts }}</b></article>
             <article>Low-stock products<b>{{ data.lowStock }}</b></article>
             <article>Batches expiring in 7 days<b>{{ data.expiring.length }}</b></article>
-            <article>7-day waste risk<b>{{ data.atRisk | currency:'INR' }}</b></article>
+            <article class="risk-card">7-day waste risk<b>{{ data.atRisk | currency:'INR' }}</b></article>
           </div>
-          <section>
+          <section class="sell-first">
             <h2>Sell First</h2>
             @if (data.sellFirst.id; as id) {
               <p><span class="pill">{{ data.sellFirst.expiry }}</span>
@@ -32,6 +63,38 @@
               <button class="primary" [disabled]="busy()" (click)="sell(id)">Record a sale</button>
             } @else { <p>No sellable batches. Receive a delivery to get started.</p> }
           </section>
+          <div class="overview-charts">
+            <section aria-labelledby="expiry-chart-heading">
+              <h2 id="expiry-chart-heading">Units expiring by date</h2>
+              <p>Today through the next 7 days</p>
+              @if (data.expiring.length) {
+                <ul class="chart" aria-label="Units expiring per day">
+                  @for (day of expiryChart(); track day.date; let first = $first) {
+                    <li>
+                      <span>{{ first ? 'Today' : ((day.date + 'T00:00:00Z') | date:'MMM d':'UTC') }}</span>
+                      <span class="chart-track" aria-hidden="true"><span [style.width.%]="day.percent"></span></span>
+                      <strong>{{ day.units }}</strong>
+                    </li>
+                  }
+                </ul>
+              } @else { <p class="empty-note">No units expire in this window.</p> }
+            </section>
+            <section aria-labelledby="stock-chart-heading">
+              <h2 id="stock-chart-heading">Product stock levels</h2>
+              <p>Compared with each product’s low-stock threshold</p>
+              @if (data.totalProducts) {
+                <ul class="chart stock-chart" aria-label="Products by stock level">
+                  @for (row of stockChart(); track row.label) {
+                    <li>
+                      <span>{{ row.label }}</span>
+                      <span class="chart-track" aria-hidden="true"><span [class.low]="row.low" [style.width.%]="row.percent"></span></span>
+                      <strong>{{ row.count }}</strong>
+                    </li>
+                  }
+                </ul>
+              } @else { <p class="empty-note">Add products to see stock levels.</p> }
+            </section>
+          </div>
           <section><h2>Upcoming expirations</h2>
             <ng-container [ngTemplateOutlet]="batchTable" [ngTemplateOutletContext]="{ $implicit: data.expiring }"></ng-container>
           </section>
@@ -40,15 +103,16 @@
       @case ('Products') {
         <section>
           <h2>Product catalog</h2>
-          <form (ngSubmit)="navigate('Products')">
-            <label>Search by product or category<input type="search" name="search" [(ngModel)]="search"></label>
+          <form class="workspace-form search-form" (ngSubmit)="navigate('Products')">
+            <label>Search by product or category<input type="search" name="search" placeholder="e.g. milk or dairy" [(ngModel)]="search"></label>
             <button [disabled]="busy()">Search</button>
+            @if (search) { <button type="button" [disabled]="busy()" (click)="search = ''; navigate('Products')">Clear</button> }
           </form>
           <div class="table"><table>
             <thead><tr><th>Product</th><th>Category</th><th>Sellable units</th><th>Unit cost</th><th></th></tr></thead>
             <tbody>
               @for (p of products(); track p.id) {
-                <tr><td>{{ p.name }}</td><td>{{ p.category }}</td><td>{{ p.stock }}</td><td>{{ p.unit_cost | currency:'INR' }}</td>
+                <tr><td>{{ p.name }}</td><td>{{ p.category }}</td><td>{{ p.stock }} @if (p.stock <= p.low_stock_threshold) { <span class="status-chip warning">Low stock</span> }</td><td>{{ p.unit_cost | currency:'INR' }}</td>
                   <td>@if (user.role === 'ROLE_OWNER') { <button [disabled]="busy()" (click)="edit(p)">Edit</button> }</td></tr>
               } @empty { <tr><td colspan="5">No matching products.</td></tr> }
             </tbody>
@@ -56,7 +120,7 @@
         </section>
         @if (user.role === 'ROLE_OWNER') {
           <section><h2>{{ item.id ? 'Edit product' : 'Add product' }}</h2>
-            <form #productForm="ngForm" (ngSubmit)="saveProduct()">
+            <form class="workspace-form" #productForm="ngForm" (ngSubmit)="saveProduct()">
               <label>Name<input name="name" required maxlength="120" [(ngModel)]="item.name"></label>
               <label>Category<input name="category" required maxlength="80" [(ngModel)]="item.category"></label>
               <label>Low-stock threshold<input name="threshold" type="number" min="0" required [(ngModel)]="item.lowStockThreshold"></label>
@@ -68,9 +132,9 @@
         }
       }
       @case ('Batches') {
-        <section><h2>Receive delivery</h2>
+        <section><h2>Receive delivery</h2><p>Add a batch for each delivery with its own expiry date.</p>
           @if (products().length) {
-            <form #batchForm="ngForm" (ngSubmit)="receive()">
+            <form class="workspace-form" #batchForm="ngForm" (ngSubmit)="receive()">
               <label>Product<select name="product" [(ngModel)]="delivery.productId">
                 <option [ngValue]="0">Choose product</option>
                 @for (p of products(); track p.id) { <option [ngValue]="p.id">{{ p.name }}</option> }
@@ -80,7 +144,7 @@
               <label>Units<input name="quantity" type="number" min="1" required [(ngModel)]="delivery.quantity"></label>
               <button class="primary" [disabled]="busy() || batchForm.invalid || !delivery.productId">Receive batch</button>
             </form>
-          } @else { <p>Add a product before receiving a delivery.</p> }
+          } @else { <p>{{ user.role === 'ROLE_OWNER' ? 'Add a product before receiving a delivery.' : 'Ask a store owner to add a product before you receive a delivery.' }}</p> }
         </section>
         <section><h2>Batch inventory</h2>
           <ng-container [ngTemplateOutlet]="batchTable" [ngTemplateOutletContext]="{ $implicit: batches() }"></ng-container>
@@ -89,17 +153,21 @@
       @case ('Expiry alerts') {
         <section>
           <div class="toolbar"><h2>Upcoming expirations</h2>
-            <label>Expiry window<select [ngModel]="expiryWindow" [disabled]="busy()" (ngModelChange)="expiryWindow = $event; navigate('Expiry alerts')">
-              @for (days of [7, 14, 30]; track days) { <option [ngValue]="days">{{ days }} days</option> }
-            </select></label>
+            <div class="window-options" role="group" aria-label="Expiry window">
+              @for (days of [7, 14, 30]; track days) {
+                <button type="button" [attr.aria-pressed]="expiryWindow === days" [disabled]="busy()"
+                  (click)="selectExpiryWindow(days)">{{ days }} days</button>
+              }
+            </div>
           </div>
+          <p>{{ batches().length }} {{ batches().length === 1 ? 'batch expires' : 'batches expire' }} in the selected window.</p>
           <ng-container [ngTemplateOutlet]="batchTable" [ngTemplateOutletContext]="{ $implicit: batches() }"></ng-container>
         </section>
       }
       @case ('Movements') {
-        <section><h2>Record stock movement</h2>
+        <section><h2>Record stock movement</h2><p>Choose the batch you are updating and enter the number of units.</p>
           @if (batches().length) {
-            <form #movementForm="ngForm" (ngSubmit)="record()">
+            <form class="workspace-form" #movementForm="ngForm" (ngSubmit)="record()">
               <label>Batch<select name="batch" [(ngModel)]="movement.batchId">
                 <option [ngValue]="0">Choose batch</option>
                 @for (b of batches(); track b.id) { <option [ngValue]="b.id">{{ b.product }} · {{ b.code }} · {{ b.quantity }} units</option> }
@@ -114,22 +182,129 @@
         </section>
         <section><h2>Movement history</h2>
           <div class="table"><table>
-            <thead><tr><th>Batch</th><th>Movement</th><th>Units</th><th>Recorded by</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Batch</th><th>Movement</th><th>Units</th><th>Recorded by</th><th>Date</th><th>Status</th><th></th></tr></thead>
             <tbody>
               @for (m of movements(); track m.id) {
-                <tr><td>{{ m.code }}</td><td>{{ m.kind.replaceAll('_', ' ') }}</td><td>{{ m.quantity }}</td><td>{{ m.created_by }}</td>
-                  <td>{{ m.canceled ? 'Canceled' : 'Recorded' }}</td><td>
+                <tr><td>{{ m.code }}</td><td>{{ movementLabel(m.kind) }}</td><td>{{ m.quantity }}</td><td>{{ m.created_by }}</td>
+                  <td>{{ m.created_at | date:'mediumDate' }}</td>
+                  <td><span class="status-chip" [class.warning]="m.canceled">{{ m.canceled ? 'Canceled' : 'Recorded' }}</span></td><td>
                     @if (m.kind === 'SALE' && !m.canceled) { <button [disabled]="busy()" (click)="cancel(m.id)">Cancel sale</button> }
                   </td></tr>
-              } @empty { <tr><td colspan="6">No movements recorded.</td></tr> }
+              } @empty { <tr><td colspan="7">No movements recorded.</td></tr> }
             </tbody>
           </table></div>
+        </section>
+      }
+      @case ('Profile') {
+        <section class="profile-panel">
+          <div class="toolbar">
+            <div>
+              <h2>{{ editingProfile() ? 'Edit personal details' : 'Personal details' }}</h2>
+              <p class="profile-identity">{{ user.role === 'ROLE_STAFF' ? 'Staff ID' : 'Username' }}
+                <strong>{{ user.username }}</strong> · {{ user.role === 'ROLE_OWNER' ? 'Owner' : 'Staff' }}</p>
+            </div>
+            @if (!editingProfile() && user.role === 'ROLE_OWNER') {
+              <button type="button" [disabled]="busy()" (click)="editProfile()">Edit profile</button>
+            }
+          </div>
+          @if (editingProfile()) {
+            <p>All fields are optional.
+              @if (user.role === 'ROLE_STAFF') { Store owners can view the details you save here. }
+            </p>
+            <form class="profile-form" #profileForm="ngForm" (ngSubmit)="saveProfile()">
+              <label>Full name<input name="fullName" autocomplete="name" maxlength="100" [(ngModel)]="profileDraft.fullName"></label>
+              <label>Designation<input name="designation" autocomplete="organization-title" maxlength="80" placeholder="e.g. Store manager" [(ngModel)]="profileDraft.designation"></label>
+              <label>Contact number<input name="phone" type="tel" autocomplete="tel" maxlength="30"
+                pattern="[0-9+(). -]*" #profilePhone="ngModel" [(ngModel)]="profileDraft.phone"
+                [attr.aria-invalid]="profilePhone.invalid ? 'true' : null"
+                [attr.aria-describedby]="profilePhone.invalid ? 'profile-phone-error' : null">
+                @if (profilePhone.invalid) { <small class="error" id="profile-phone-error">Use numbers and standard phone punctuation.</small> }
+              </label>
+              <div class="profile-form-actions">
+                <button type="submit" class="primary" [disabled]="busy() || profileForm.invalid">Save profile</button>
+                <button type="button" [disabled]="busy()" (click)="cancelProfileEdit()">Cancel</button>
+              </div>
+            </form>
+          } @else {
+            @if (user.role === 'ROLE_STAFF') { <p>Your details were set when your account was created.</p> }
+            <dl class="profile-details">
+              <div><dt>Full name</dt><dd>{{ profile().fullName || 'Not provided' }}</dd></div>
+              <div><dt>Designation</dt><dd>{{ profile().designation || 'Not provided' }}</dd></div>
+              <div><dt>Contact number</dt><dd>{{ profile().phone || 'Not provided' }}</dd></div>
+            </dl>
+          }
+        </section>
+        @if (user.canChangePassword) {
+          <section class="profile-panel">
+            <div class="toolbar">
+              <h2>Password</h2>
+              @if (!editingPassword()) {
+                <button type="button" [disabled]="busy()" (click)="beginPasswordEdit()">Change password</button>
+              }
+            </div>
+            @if (editingPassword()) {
+              <ng-container [ngTemplateOutlet]="passwordForm"></ng-container>
+            }
+          </section>
+        }
+      }
+      @case ('Staff profiles') {
+        <section>
+          <div class="toolbar">
+            <h2 id="staff-directory-heading">Staff directory</h2>
+            @if (!addingStaff()) {
+              <button type="button" class="primary" [disabled]="busy()" (click)="openStaffForm()">Add staff member</button>
+            }
+          </div>
+          @if (addingStaff()) {
+            <div class="staff-onboarding">
+              <h3>New staff account</h3>
+              <p>Enter all fields. Staff can view these profile details after signing in.</p>
+              <form class="profile-form" #staffForm="ngForm" (ngSubmit)="createStaff()">
+                <label>Full name<input name="staffName" autocomplete="off" maxlength="100" required [(ngModel)]="staffDraft.fullName"></label>
+                <label>Designation<input name="staffDesignation" autocomplete="off" maxlength="80" required [(ngModel)]="staffDraft.designation"></label>
+                <label>Contact number<input name="staffPhone" type="tel" autocomplete="off" maxlength="30" [pattern]="requiredPhonePattern" required [(ngModel)]="staffDraft.phone"></label>
+                <label>Staff ID<input name="staffUsername" autocomplete="off" maxlength="40" [pattern]="usernamePattern" required [(ngModel)]="staffDraft.username">
+                  <small>Used to sign in. Use 3–40 letters, numbers, dots, underscores, or hyphens. Start with a letter or number.</small>
+                </label>
+                <label>Initial password<input name="staffPassword" type="password" autocomplete="new-password" minlength="12" maxlength="72" required [(ngModel)]="staffDraft.password">
+                  <small>Use at least 12 characters and share the credentials privately.</small>
+                </label>
+                <div class="profile-form-actions">
+                  <button type="submit" class="primary" [disabled]="busy() || staffForm.invalid">Create staff account</button>
+                  <button type="button" [disabled]="busy()" (click)="closeStaffForm()">Cancel</button>
+                </div>
+              </form>
+            </div>
+          }
+          <div class="table">
+            <table aria-labelledby="staff-directory-heading">
+              <thead><tr>
+                <th scope="col">Staff ID</th>
+                <th scope="col">Full name</th>
+                <th scope="col">Designation</th>
+                <th scope="col">Contact number</th>
+              </tr></thead>
+              <tbody>
+                @for (staff of staffProfiles(); track staff.username) {
+                  <tr>
+                    <th scope="row">{{ staff.username }}</th>
+                    <td>{{ staff.profile.fullName || 'Not provided' }}</td>
+                    <td>{{ staff.profile.designation || 'Not provided' }}</td>
+                    <td>{{ staff.profile.phone || 'Not provided' }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4">No staff accounts yet.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
         </section>
       }
       @case ('Waste analytics') {
         @if (waste(); as report) {
           <div class="cards">
-            <article>7-day stock at risk<b>{{ report.at_risk | currency:'INR' }}</b></article>
+            <article class="risk-card">7-day stock at risk<b>{{ report.at_risk | currency:'INR' }}</b></article>
             <article>Expired stock on hand<b>{{ report.expired_on_hand | currency:'INR' }}</b></article>
             <article>Recorded waste cost<b>{{ report.recorded_loss | currency:'INR' }}</b></article>
           </div>
@@ -141,17 +316,104 @@
     }
   </main>
 } @else {
-  <div class="login"><section>
-    <h1>StockPulse</h1>
-    <h2>Sign in</h2>
-    <form #loginForm="ngForm" (ngSubmit)="signIn()">
-      <label>Username<input name="username" autocomplete="username" required [(ngModel)]="username"></label>
-      <label>Password<input name="password" type="password" autocomplete="current-password" required [(ngModel)]="password"></label>
-      <button class="primary" [disabled]="busy() || loginForm.invalid">Sign in</button>
-    </form>
-    <div role="status" [class.error]="failed()">{{ message() }}</div>
-  </section></div>
+  <main class="auth-layout">
+    <div class="auth-intro">
+      <div class="wordmark"><span aria-hidden="true">◉</span> StockPulse</div>
+      <div>
+        <p class="auth-kicker">Expiry-first inventory</p>
+        <h1>Know what to sell first.</h1>
+        <p>Track deliveries, catch approaching expiry dates, and keep every stock change in view.</p>
+      </div>
+      <ul class="auth-benefits">
+        <li>Batch-level inventory</li>
+        <li>Sell First recommendations</li>
+        <li>Waste risk at a glance</li>
+      </ul>
+    </div>
+    <div class="auth-content">
+      <section class="auth-card">
+        <h2>{{ authMode() === 'signin' ? 'Sign in to StockPulse' : 'Create a store owner account' }}</h2>
+        <p>{{ authMode() === 'signin' ? 'Continue to your store inventory.' : 'Enter your personal details and owner signup code.' }}</p>
+        <form #authForm="ngForm" (ngSubmit)="submitAuth()">
+          @if (authMode() === 'signup') {
+            <label>Full name<input name="fullName" autocomplete="name" maxlength="100" required [(ngModel)]="signupDetails.fullName"></label>
+            <label>Designation<input name="designation" autocomplete="organization-title" maxlength="80" required [(ngModel)]="signupDetails.designation"></label>
+            <label>Contact number<input name="contactNumber" type="tel" autocomplete="tel" maxlength="30" [pattern]="requiredPhonePattern" required [(ngModel)]="signupDetails.phone"></label>
+          }
+          <label>Username
+            <input name="username" #authUsername="ngModel" autocomplete="username" autocapitalize="none" spellcheck="false"
+              maxlength="40" [pattern]="authMode() === 'signup' ? usernamePattern : '.*'"
+              [attr.aria-invalid]="authUsername.invalid && (authUsername.touched || authUsername.dirty) ? 'true' : null"
+              [attr.aria-describedby]="authUsername.invalid && (authUsername.touched || authUsername.dirty) ? 'username-error' : authMode() === 'signup' ? 'username-hint' : null" required [(ngModel)]="username">
+            @if (authUsername.invalid && (authUsername.touched || authUsername.dirty)) {
+              <small class="error" id="username-error">{{ authUsername.hasError('required') ? 'Enter your username.' : 'Enter a username that follows the format below.' }}</small>
+            }
+            @if (authMode() === 'signup') {
+              <small id="username-hint">Use 3–40 letters, numbers, dots, underscores, or hyphens. Start with a letter or number.</small>
+            }
+          </label>
+          <label for="account-password">Password</label>
+          <div class="password-field">
+            <input id="account-password" name="password" #authPassword="ngModel" [type]="showPassword() ? 'text' : 'password'"
+              [attr.autocomplete]="authMode() === 'signin' ? 'current-password' : 'new-password'"
+              [minlength]="authMode() === 'signup' ? 12 : 0" maxlength="72"
+              [attr.aria-invalid]="authPassword.invalid && (authPassword.touched || authPassword.dirty) ? 'true' : null"
+              [attr.aria-describedby]="authPassword.invalid && (authPassword.touched || authPassword.dirty) ? 'password-error' : authMode() === 'signup' ? 'password-hint' : null" required [(ngModel)]="password">
+            <button type="button" (click)="showPassword.set(!showPassword())">{{ showPassword() ? 'Hide' : 'Show' }}</button>
+          </div>
+          @if (authPassword.invalid && (authPassword.touched || authPassword.dirty)) {
+            <small id="password-error" class="error" aria-live="polite">{{ authPassword.hasError('required') ? 'Enter a password.' : 'Password must be at least 12 characters.' }}</small>
+          } @else if (authMode() === 'signup') {
+            <small id="password-hint">Use at least 12 characters.</small>
+          }
+          @if (authMode() === 'signup') {
+            <label>Owner signup code
+              <input name="signupCode" #authCode="ngModel" type="password" autocomplete="off" maxlength="128"
+                [attr.aria-invalid]="authCode.invalid && authCode.touched ? 'true' : null"
+                [attr.aria-describedby]="authCode.invalid && authCode.touched ? 'signup-code-error' : null" required [(ngModel)]="signupCode">
+              @if (authCode.invalid && authCode.touched) {
+                <small id="signup-code-error" class="error">Enter your owner signup code.</small>
+              }
+            </label>
+          }
+          <button class="primary" [disabled]="busy() || authForm.invalid">
+            {{ busy() ? 'Please wait…' : authMode() === 'signin' ? 'Sign in' : 'Create account' }}
+          </button>
+        </form>
+        <div role="status" [class.error]="failed()">{{ message() }}</div>
+        @if (authMode() === 'signin') {
+          <button class="text-button" [disabled]="busy()" (click)="switchAuth('signup')">Create a store owner account</button>
+        } @else {
+          <button class="text-button" [disabled]="busy()" (click)="switchAuth('signin')">Back to sign in</button>
+        }
+      </section>
+    </div>
+  </main>
 }
+
+<ng-template #passwordForm>
+  <form class="password-change-form" #changeForm="ngForm" (ngSubmit)="changePassword()">
+    <label>{{ account()?.passwordChangeRequired ? 'Initial password' : 'Current password' }}
+      <input name="currentPassword" type="password" autocomplete="current-password" maxlength="72" required [(ngModel)]="passwordDraft.currentPassword">
+    </label>
+    <label>New password
+      <input name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="72" required [(ngModel)]="passwordDraft.newPassword">
+      <small>Use at least 12 characters and choose a different password.</small>
+    </label>
+    <label>Confirm new password
+      <input name="confirmPassword" type="password" autocomplete="new-password" required [(ngModel)]="passwordDraft.confirmPassword">
+      @if (passwordDraft.confirmPassword && passwordDraft.confirmPassword !== passwordDraft.newPassword) {
+        <small class="error">Passwords do not match.</small>
+      }
+    </label>
+    <div class="profile-form-actions">
+      <button type="submit" class="primary" [disabled]="busy() || changeForm.invalid || passwordDraft.confirmPassword !== passwordDraft.newPassword">Save new password</button>
+      @if (!account()?.passwordChangeRequired) {
+        <button type="button" [disabled]="busy()" (click)="cancelPasswordEdit()">Cancel</button>
+      }
+    </div>
+  </form>
+</ng-template>
 
 <ng-template #batchTable let-rows>
   <div class="table"><table>

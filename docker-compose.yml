@@ -20,8 +20,9 @@ services:
       STOCKPULSE_DB_URL: jdbc:postgresql://db:5432/stockpulse
       STOCKPULSE_DB_USER: stockpulse
       STOCKPULSE_DB_PASSWORD: ${STOCKPULSE_DB_PASSWORD:?Set a database password in .env}
-      STOCKPULSE_OWNER_PASSWORD: ${STOCKPULSE_OWNER_PASSWORD:?Set an owner password in .env}
-      STOCKPULSE_STAFF_PASSWORD: ${STOCKPULSE_STAFF_PASSWORD:?Set a staff password in .env}
+      STOCKPULSE_OWNER_PASSWORD: ${STOCKPULSE_OWNER_PASSWORD:-}
+      STOCKPULSE_STAFF_PASSWORD: ${STOCKPULSE_STAFF_PASSWORD:-}
+      STOCKPULSE_OWNER_SIGNUP_CODE: ${STOCKPULSE_OWNER_SIGNUP_CODE:-}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
